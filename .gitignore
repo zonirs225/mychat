@@ -1,0 +1,16 @@
+# Сгенерированное на сервере — никогда не коммитить
+server/.env
+server/secrets/
+server/config/
+server/data/
+
+# Ключи подписи
+*.p12
+*.jks
+*.keystore
+*.base64.txt
+
+# Сборка
+upstream/
+out/
+__pycache__/

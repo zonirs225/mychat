@@ -1,0 +1,12 @@
+id: lk-jwt-service
+as_token: "${LK_AS_TOKEN}"
+hs_token: "${LK_HS_TOKEN}"
+sender_localpart: _lk_jwt_service
+namespaces:
+  users:
+    - exclusive: false
+      regex: ".*"
+url: null
+io.element.msc4502.scopes: ["urn:matrix:client:io.element.msc4502:rooms:is_joined"]
+io.element.msc4512.proxy_prefix: "rtc/livekit"
+io.element.msc4512.proxy_url: "http://lk-jwt-service:8080"

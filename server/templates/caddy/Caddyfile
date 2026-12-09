@@ -1,0 +1,62 @@
+# Создаётся автоматически из templates/caddy/Caddyfile
+{
+	email ${ACME_EMAIL}
+}
+
+(wellknown) {
+	handle /.well-known/matrix/* {
+		root * /srv
+		header Content-Type application/json
+		header Access-Control-Allow-Origin *
+		file_server
+	}
+}
+
+# --- Synapse (Matrix API) ---
+${MATRIX_HOST} {
+	import wellknown
+	handle /_matrix/* {
+		# Вход/выход обслуживает MAS (слой совместимости)
+		@mas path_regexp ^/_matrix/client/.*/(login|logout|refresh)
+		reverse_proxy @mas mas:8080
+		reverse_proxy synapse:8008
+	}
+	handle /_synapse/client/* {
+		reverse_proxy synapse:8008
+	}
+	handle {
+		respond 404
+	}
+}
+
+# --- Вход и регистрация (MAS) ---
+${AUTH_HOST} {
+	reverse_proxy mas:8080
+}
+
+# --- Веб-версия чата ---
+${WEB_HOST} {
+	handle /brand/* {
+		root * /srv
+		file_server
+	}
+	handle {
+		reverse_proxy element-web:8080
+	}
+}
+
+# --- Звонки (LiveKit + lk-jwt-service) ---
+${RTC_HOST} {
+	handle /livekit/jwt/* {
+		uri strip_prefix /livekit/jwt
+		reverse_proxy lk-jwt-service:8080
+	}
+	handle {
+		reverse_proxy livekit:7880
+	}
+}
+
+# --- Push-уведомления (ntfy / UnifiedPush) ---
+${PUSH_HOST} {
+	reverse_proxy ntfy:80
+}

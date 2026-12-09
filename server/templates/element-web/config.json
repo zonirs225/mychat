@@ -1,0 +1,34 @@
+{
+  "default_server_config": {
+    "m.homeserver": {
+      "base_url": "https://${MATRIX_HOST}",
+      "server_name": "${DOMAIN}"
+    }
+  },
+  "disable_custom_urls": true,
+  "disable_guests": true,
+  "disable_3pid_login": true,
+  "brand": "${APP_NAME}",
+  "default_country_code": "RU",
+  "default_theme": "light",
+  "show_labs_settings": false,
+  "room_directory": {
+    "servers": ["${DOMAIN}"]
+  },
+  "features": {
+    "feature_group_calls": true,
+    "feature_video_rooms": true,
+    "feature_element_call_video_rooms": true
+  },
+  "element_call": {
+    "use_exclusively": true
+  },
+  "branding": {
+    "auth_header_logo_url": "https://${WEB_HOST}/brand/logo.png",
+    "logo_link_url": "https://${WEB_HOST}"
+  },
+  "setting_defaults": {
+    "UIFeature.identityServer": false,
+    "UIFeature.thirdPartyId": false
+  }
+}

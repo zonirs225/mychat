@@ -1,0 +1,112 @@
+name: mychat
+
+# Все настройки берутся из ../config.env; файл .env рядом создаёт setup.sh.
+# Запуск:  bash setup.sh  &&  docker compose up -d
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file: secrets/postgres.env
+    environment:
+      POSTGRES_USER: matrix
+      POSTGRES_DB: synapse
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./templates/postgres/10-create-mas-db.sh:/docker-entrypoint-initdb.d/10-create-mas-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matrix -d synapse"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  synapse:
+    image: ghcr.io/element-hq/synapse:v1.167.0
+    restart: unless-stopped
+    environment:
+      SYNAPSE_CONFIG_PATH: /config/homeserver.yaml
+    volumes:
+      - ./config/synapse:/config:ro
+      - ./data/synapse:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mas:
+    image: ghcr.io/element-hq/matrix-authentication-service:1.31.0
+    restart: unless-stopped
+    command: ["--config=/config/config.yaml", "--config=/config/secrets.yaml", "server"]
+    volumes:
+      - ./config/mas:/config:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ./config/rtc/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7881:7881/tcp"
+      - "50100-50200:50100-50200/udp"
+
+  lk-jwt-service:
+    image: ghcr.io/element-hq/lk-jwt-service:0.10.0
+    restart: unless-stopped
+    environment:
+      LIVEKIT_URL: "wss://${RTC_HOST}"
+      LIVEKIT_KEY: lk-jwt-service
+      LIVEKIT_SECRET_FROM_FILE: /config/livekit_secret
+      LIVEKIT_HS_SERVER_NAME: "${DOMAIN}"
+      LIVEKIT_AS_REGISTRATION_FILE: /config/lk-jwt-service-registration.yaml
+      LIVEKIT_FULL_ACCESS_HOMESERVERS: "${DOMAIN}"
+      LIVEKIT_CS_API_URL_OVERRIDES: "${DOMAIN}=http://synapse:8008"
+    volumes:
+      - ./config/rtc:/config:ro
+    depends_on:
+      - synapse
+      - livekit
+
+  element-web:
+    image: vectorim/element-web:v1.12.36
+    restart: unless-stopped
+    environment:
+      ELEMENT_WEB_PORT: "8080"
+    volumes:
+      - ./config/element-web/config.json:/app/config.json:ro
+
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.4
+    restart: unless-stopped
+    command: ["serve"]
+    environment:
+      NTFY_BASE_URL: "https://${PUSH_HOST}"
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+      NTFY_CACHE_DURATION: "24h"
+    volumes:
+      - ./data/ntfy:/var/cache/ntfy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./config/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./config/caddy/well-known:/srv/.well-known:ro
+      - ./config/brand:/srv/brand:ro
+      - ./data/caddy:/data
+      - ./data/caddy-config:/config
+    depends_on:
+      - synapse
+      - mas
+      - element-web
+      - lk-jwt-service
+      - livekit
+      - ntfy

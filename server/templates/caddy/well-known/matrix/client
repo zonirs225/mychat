@@ -1,0 +1,15 @@
+{
+  "m.homeserver": {
+    "base_url": "https://${MATRIX_HOST}"
+  },
+  "org.matrix.msc2965.authentication": {
+    "issuer": "https://${AUTH_HOST}/",
+    "account": "https://${AUTH_HOST}/account/"
+  },
+  "org.matrix.msc4143.rtc_foci": [
+    {
+      "type": "livekit",
+      "livekit_service_url": "https://${RTC_HOST}/livekit/jwt"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+# Создаётся автоматически из templates/synapse/homeserver.yaml — не редактируйте вручную.
+server_name: "${DOMAIN}"
+public_baseurl: "https://${MATRIX_HOST}/"
+pid_file: /data/homeserver.pid
+report_stats: false
+
+listeners:
+  - port: 8008
+    type: http
+    tls: false
+    x_forwarded: true
+    bind_addresses: ["0.0.0.0"]
+    resources:
+      - names: [client]
+        compress: false
+
+database:
+  name: psycopg2
+  args:
+    user: matrix
+    password: "${POSTGRES_PASSWORD}"
+    dbname: synapse
+    host: postgres
+    cp_min: 5
+    cp_max: 10
+
+media_store_path: /data/media_store
+signing_key_path: /data/signing.key
+macaroon_secret_key: "${SYNAPSE_MACAROON_SECRET}"
+form_secret: "${SYNAPSE_FORM_SECRET}"
+
+# Закрытый сервер: без федерации с другими Matrix-серверами
+federation_domain_whitelist: []
+trusted_key_servers: []
+suppress_key_server_warning: true
+allow_public_rooms_over_federation: false
+
+# Регистрация и вход — через Matrix Authentication Service (MAS)
+matrix_authentication_service:
+  enabled: true
+  endpoint: http://mas:8080/
+  secret: "${MAS_SYNAPSE_SECRET}"
+
+# Шифрование по умолчанию во всех новых комнатах
+encryption_enabled_by_default_for_room_type: all
+
+max_upload_size: 100M
+url_preview_enabled: false
+enable_authenticated_media: true
+
+# --- Звонки (MatrixRTC / Element Call) --------------------------------
+app_service_config_files:
+  - /config/lk-jwt-service-registration.yaml
+
+experimental_features:
+  msc3266_enabled: true   # room summary API
+  msc4222_enabled: true   # state_after в sync (нужно Element Call)
+  msc4143_enabled: true   # нестабильный /rtc/transports для старых клиентов
+  msc4502_enabled: true   # проверка членства для lk-jwt-service
+  msc4512_enabled: true   # проксирование /rtc/livekit/* в lk-jwt-service
+
+matrix_rtc:
+  transports:
+    - type: m.livekit
+      url: "wss://${RTC_HOST}"
+    - type: livekit
+      url: "wss://${RTC_HOST}"
+      livekit_service_url: "https://${RTC_HOST}/livekit/jwt"
+  advertise_msc4195_stable: true
+
+# Отложенные события (MSC4140) — для корректного выхода из звонка
+max_event_delay_duration: 24h
+
+rc_message:
+  per_second: 0.5
+  burst_count: 30
+rc_delayed_event_mgmt:
+  per_second: 1
+  burst_count: 20

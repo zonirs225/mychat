@@ -1,0 +1,51 @@
+# Создаётся автоматически из templates/mas/config.yaml.
+# Ключи шифрования и подписи лежат отдельно — в secrets.yaml.
+http:
+  public_base: "https://${AUTH_HOST}/"
+  listeners:
+    - name: web
+      resources:
+        - name: discovery
+        - name: human
+        - name: oauth
+        - name: compat
+        - name: graphql
+        - name: assets
+      binds:
+        - address: "[::]:8080"
+    - name: internal
+      resources:
+        - name: health
+      binds:
+        - address: "[::]:8081"
+
+database:
+  uri: "postgresql://matrix:${POSTGRES_PASSWORD}@postgres/mas"
+
+matrix:
+  kind: synapse
+  homeserver: "${DOMAIN}"
+  endpoint: "http://synapse:8008/"
+  secret: "${MAS_SYNAPSE_SECRET}"
+
+passwords:
+  enabled: true
+  minimum_complexity: 3
+  schemes:
+    - version: 1
+      algorithm: argon2id
+
+account:
+  # Регистрация только по приглашению (токену), без обязательной почты
+  password_registration_enabled: true
+  password_registration_email_required: false
+  password_registration_token_required: true
+  password_recovery_enabled: false
+  login_with_email_allowed: false
+  email_change_allowed: true
+  displayname_change_allowed: true
+  password_change_allowed: true
+  account_deactivation_allowed: true
+
+branding:
+  service_name: "${APP_NAME}"
