@@ -159,12 +159,9 @@ def make_icons(up: Path, src: Path, bg_hex: str, scale: float):
             p.write_text(vector, encoding="utf-8")
             print(f"[brand] OK  {p.relative_to(up)}")
 
-    # Без монохромного слоя (тематические иконки Android 13 рисуются из нашего фона)
-    for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
-        p = res / "main/res/mipmap-anydpi-v26" / name
-        text = p.read_text(encoding="utf-8")
-        text = re.sub(r"\s*<monochrome[^>]*/>", "", text)
-        p.write_text(text, encoding="utf-8")
+    # Монохромный слой (тематические иконки Android 13+) НЕ удаляем:
+    # на R.mipmap.ic_launcher_monochrome ссылается IconPreview.kt,
+    # а adaptive-иконка — на <monochrome>. Свой силуэт генерируется ниже.
 
     if not src.exists():
         print("[brand] branding/icon.png не найден — оставляю иконку Element")
@@ -183,6 +180,11 @@ def make_icons(up: Path, src: Path, bg_hex: str, scale: float):
         fg = Image.new("RGBA", (fg_size, fg_size), (0, 0, 0, 0))
         fg.alpha_composite(icon.resize((inner, inner), Image.LANCZOS), ((fg_size - inner) // 2, (fg_size - inner) // 2))
         fg.save(folder / "ic_launcher_foreground.png")
+
+        # Монохромный слой: белый силуэт иконки, лаунчер сам его тонирует
+        mono = Image.new("RGBA", (fg_size, fg_size), (0, 0, 0, 0))
+        mono.paste((255, 255, 255, 255), (0, 0), fg.getchannel("A"))
+        mono.save(folder / "ic_launcher_monochrome.png")
 
         # Старые лаунчеры (Android < 8): видимая часть адаптивной иконки ~72 из 108 dp
         full = Image.new("RGBA", (fg_size, fg_size), bg_rgb + (255,))
